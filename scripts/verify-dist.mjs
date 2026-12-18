@@ -9,9 +9,8 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { distDir, loadRegistry, repoRoot } from './lib/registry.mjs';
+import { distDir, repoRoot } from './lib/paths.mjs';
 
-const registry = loadRegistry();
 const errors = [];
 const checkGit = process.argv.includes('--git');
 
@@ -23,22 +22,25 @@ function walk(dir) {
 }
 
 if (!fs.existsSync(path.join(distDir, 'index.html'))) {
-  errors.push('dist/index.html (portal) is missing — run `npm run build`.');
+  errors.push('dist/index.html (PDF Toolbox) is missing — run `npm run build`.');
 } else {
   const files = walk(distDir);
   const rel = (f) => path.relative(distDir, f).split(path.sep).join('/');
 
-  for (const tool of registry.tools) {
-    if (!fs.existsSync(path.join(distDir, tool.id, 'index.html'))) {
-      errors.push(`dist/${tool.id}/index.html is missing.`);
-    }
+  const index = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+  if (!index.includes('<title>PDF Toolbox</title>')) {
+    errors.push('dist/index.html is not the PDF Toolbox app.');
   }
-
-  const portal = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
-  for (const tool of registry.tools.filter((t) => !t.hidden)) {
-    if (!portal.includes(`href="./${tool.id}/"`)) {
-      errors.push(`Portal does not link to ./${tool.id}/`);
-    }
+  if (!fs.existsSync(path.join(distDir, 'pdfjs', 'cmaps'))) {
+    errors.push('dist/pdfjs/ (pdf.js runtime data) is missing.');
+  }
+  const redirect = path.join(distDir, 'pdf-toolbox', 'index.html');
+  if (!fs.existsSync(redirect) || !fs.readFileSync(redirect, 'utf8').includes('url=../')) {
+    errors.push('dist/pdf-toolbox/index.html (redirect for old links) is missing.');
+  }
+  // The archived API Workbench must never be deployed.
+  if (fs.existsSync(path.join(distDir, 'api-workbench'))) {
+    errors.push('dist/api-workbench/ exists, but API Workbench is archived and must not ship.');
   }
 
   // External references are forbidden in markup and styles. (JavaScript bundles legitimately

@@ -4,13 +4,11 @@
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { startServer } from './serve.mjs';
-import { startMockApi } from '../tests/e2e/support/mock-api.mjs';
-import { repoRoot } from './lib/registry.mjs';
+import { repoRoot } from './lib/paths.mjs';
 
 const out = path.resolve(process.argv[2] ?? path.join(repoRoot, 'docs/screenshots'));
 const fixtures = path.join(repoRoot, 'tests/fixtures');
 const server = await startServer({ root: path.join(repoRoot, 'dist'), port: 4181 });
-const api = await startMockApi(4010);
 const browser = await chromium.launch();
 
 async function shoot(name, { theme = 'light', width = 1280, height = 800 } = {}, run) {
@@ -29,7 +27,7 @@ async function shoot(name, { theme = 'light', width = 1280, height = 800 } = {},
 
 const base = 'http://127.0.0.1:4181/';
 async function openPdf(page, files) {
-  await page.goto(`${base}pdf-toolbox/`);
+  await page.goto(base);
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
     page.getByTestId('welcome-open').click(),
@@ -42,40 +40,6 @@ async function openPdf(page, files) {
     .click()
     .catch(() => undefined);
 }
-
-await shoot('portal', {}, (page) => page.goto(base));
-await shoot('portal-dark', { theme: 'dark' }, (page) => page.goto(base));
-
-await shoot('api-workbench', {}, async (page) => {
-  await page.goto(`${base}api-workbench/`);
-  await page.getByTestId('url-input').fill('http://127.0.0.1:4010/api/books?author=Austen');
-  await page.getByTestId('tab-headers').click();
-  await page.getByTestId('headers-editor-new-key').fill('Accept');
-  await page
-    .getByTestId('headers-editor')
-    .getByLabel('Header value', { exact: true })
-    .last()
-    .fill('application/json');
-  await page.getByTestId('send-button').click();
-  await page.getByTestId('response-status').waitFor();
-  await page.getByTestId('view-tree').click();
-});
-
-await shoot('api-workbench-openapi-dark', { theme: 'dark' }, async (page) => {
-  await page.goto(`${base}api-workbench/`);
-  await page.getByTestId('sidebar-specs').click();
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.getByTestId('import-spec').click(),
-  ]);
-  await chooser.setFiles(path.join(fixtures, 'openapi/library-api.yaml'));
-  await page.getByTestId('operation-row').filter({ hasText: 'Add a book' }).click();
-  await page
-    .locator('[data-testid=toast] button')
-    .first()
-    .click()
-    .catch(() => undefined);
-});
 
 await shoot('pdf-organize', {}, async (page) => {
   await openPdf(page, ['three-pages.pdf', 'form.pdf', 'second.pdf']);
@@ -120,10 +84,5 @@ await shoot('pdf-form-dark', { theme: 'dark' }, async (page) => {
   await page.getByTestId('panel-form').click();
 });
 
-await shoot('mobile-api-workbench', { width: 390, height: 800 }, (page) =>
-  page.goto(`${base}api-workbench/`),
-);
-
 await browser.close();
 server.close();
-api.close();

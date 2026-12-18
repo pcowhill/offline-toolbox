@@ -6,7 +6,7 @@ import { allStreamText, PDFDocument, pdfPages, zipEntryNames } from './support/p
 const pdf = (name: string) => fixture('pdf', name);
 
 async function openPdfs(page: Page, files: string[]) {
-  await page.goto('pdf-toolbox/');
+  await page.goto('./');
   await chooseFiles(page, () => page.getByTestId('welcome-open').click(), files);
   await expect(page.getByTestId('page-card').first()).toBeVisible();
 }
@@ -201,7 +201,7 @@ test.describe('PDF Toolbox', () => {
   });
 
   test('images → PDF and page → image', async ({ page }) => {
-    await page.goto('pdf-toolbox/');
+    await page.goto('./');
     await chooseFiles(page, () => page.getByTestId('welcome-images').click(), [
       fixture('images', 'sample.png'),
       fixture('images', 'sample.jpg'),
@@ -275,10 +275,16 @@ test.describe('PDF Toolbox', () => {
   });
 
   test('rejects files that are not PDFs or images with a clear message', async ({ page }) => {
-    await page.goto('pdf-toolbox/');
-    await chooseFiles(page, () => page.getByTestId('welcome-open').click(), [
-      fixture('openapi', 'library-api.yaml'),
+    await page.goto('./');
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByTestId('welcome-open').click(),
     ]);
+    await chooser.setFiles({
+      name: 'notes.yaml',
+      mimeType: 'text/yaml',
+      buffer: Buffer.from('title: Not a PDF\nitems: [1, 2, 3]\n'),
+    });
     await expect(page.getByTestId('toast')).toContainText('Not a PDF or supported image');
   });
 });
