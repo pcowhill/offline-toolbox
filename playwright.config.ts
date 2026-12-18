@@ -5,7 +5,6 @@ import { defineConfig, devices } from '@playwright/test';
  * the same thing a user does on an isolated network. Two hosting layouts are tested:
  *   - "subpath": the site under /offline-toolbox/ (like GitHub Pages project sites)
  *   - "root": the site at / (like `python3 -m http.server` inside dist/)
- * A local mock API (port 4010) stands in for real HTTP services.
  */
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -37,7 +36,7 @@ export default defineConfig({
     {
       name: 'root',
       use: { baseURL: 'http://127.0.0.1:4173/' },
-      testMatch: /(portal|offline)\.spec\.ts/,
+      testMatch: /(site|offline)\.spec\.ts/,
     },
   ],
 });

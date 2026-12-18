@@ -21,5 +21,5 @@
       "@shared/*": ["./shared/*"]
     }
   },
-  "include": ["apps", "portal", "shared", "tests", "playwright.config.ts", "vitest.config.ts"]
+  "include": ["apps", "shared", "tests", "playwright.config.ts", "vitest.config.ts"]
 }

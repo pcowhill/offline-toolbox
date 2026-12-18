@@ -1,5 +1,5 @@
 /*
- * Offline Toolbox design tokens. Shared by the portal and every tool so they feel related.
+ * Offline Toolbox design tokens, used by PDF Toolbox.
  * System font stacks only — no web fonts are downloaded.
  */
 :root {

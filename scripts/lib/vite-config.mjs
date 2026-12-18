@@ -1,15 +1,15 @@
-// Shared Vite configuration used for the portal and every tool.
+// Vite configuration for the PDF Toolbox build.
 //
-// Every tool is built as an independent static site with a *relative* base ("./"), so the
-// output works at any URL prefix: the GitHub Pages project subpath (/<repo>/<tool>/), the
-// root of a local web server (/<tool>/), or any other directory on an intranet server.
+// The app is built as a static site with a *relative* base ("./"), so the output works at any
+// URL prefix: the GitHub Pages project subpath (/<repo>/), the root of a local web server, or
+// any other directory on an intranet server.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { mergeConfig } from 'vite';
-import { appsDir, loadRegistry, portalDir, repoRoot, sharedDir } from './registry.mjs';
+import { appDir, distDir, repoRoot, sharedDir } from './paths.mjs';
 
 // Applies the saved theme before first paint so there is no light/dark flash.
 const THEME_BOOTSTRAP =
@@ -19,10 +19,9 @@ const THEME_BOOTSTRAP_HASH = crypto.createHash('sha256').update(THEME_BOOTSTRAP)
 
 /**
  * Default Content-Security-Policy. It is the browser-enforced guarantee that the built site
- * never loads code, styles, fonts or images from another host. Tools may append sources via
- * the "csp" field in tools.config.json (e.g. API Workbench needs connect-src http: https:).
+ * never loads code, styles, fonts or images from another host.
  */
-export function buildCsp(extra = {}) {
+export function buildCsp() {
   const policy = {
     'default-src': ["'self'"],
     'script-src': ["'self'", "'wasm-unsafe-eval'", `'sha256-${THEME_BOOTSTRAP_HASH}'`],
@@ -37,9 +36,6 @@ export function buildCsp(extra = {}) {
     'base-uri': ["'self'"],
     'form-action': ["'none'"],
   };
-  for (const [directive, sources] of Object.entries(extra)) {
-    policy[directive] = [...new Set([...(policy[directive] ?? []), ...sources])];
-  }
   return Object.entries(policy)
     .map(([directive, sources]) => `${directive} ${sources.join(' ')}`)
     .join('; ');
@@ -53,7 +49,7 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;');
 }
 
-/** Injects theme bootstrap, CSP and privacy meta tags into every HTML entry point. */
+/** Injects theme bootstrap, CSP and privacy meta tags into the HTML entry point. */
 function toolboxHtmlPlugin({ csp }) {
   return {
     name: 'offline-toolbox:html',
@@ -81,44 +77,7 @@ function toolboxHtmlPlugin({ csp }) {
   };
 }
 
-/** Renders the portal's tool cards from tools.config.json (single source of truth). */
-function portalCardsPlugin(registry) {
-  return {
-    name: 'offline-toolbox:portal-cards',
-    transformIndexHtml: {
-      order: 'pre',
-      handler(html) {
-        const cards = registry.tools
-          .filter((tool) => !tool.hidden)
-          .map((tool) => {
-            const href = `./${tool.id}/`;
-            const icon = path.posix.join('..', 'apps', tool.id, tool.icon);
-            const tags = (tool.tags ?? []).map((tag) => `<li>${escapeHtml(tag)}</li>`).join('');
-            return `
-        <li class="tool-card" style="--tool-accent: ${escapeHtml(tool.accent ?? '#2563eb')}" data-tool-id="${escapeHtml(tool.id)}">
-          <a class="tool-card__link" href="${href}">
-            <img class="tool-card__icon" src="${icon}" alt="" width="56" height="56" />
-            <span class="tool-card__body">
-              <span class="tool-card__name">${escapeHtml(tool.name)}</span>
-              <span class="tool-card__description">${escapeHtml(tool.description)}</span>
-              <ul class="tool-card__tags" aria-label="Tags">${tags}</ul>
-            </span>
-            <span class="tool-card__launch" aria-hidden="true">Open →</span>
-          </a>
-        </li>`;
-          })
-          .join('');
-        return html
-          .replace('<!--TOOL_CARDS-->', cards)
-          .replaceAll('%SITE_TITLE%', escapeHtml(registry.site.title))
-          .replaceAll('%SITE_TAGLINE%', escapeHtml(registry.site.tagline))
-          .replaceAll('%TOOL_COUNT%', String(registry.tools.filter((t) => !t.hidden).length));
-      },
-    },
-  };
-}
-
-function baseConfig({ root, outDir, emptyOutDir, csp, extraPlugins = [] }) {
+function baseConfig({ root, outDir, emptyOutDir, csp }) {
   return {
     configFile: false,
     root,
@@ -128,7 +87,7 @@ function baseConfig({ root, outDir, emptyOutDir, csp, extraPlugins = [] }) {
     resolve: {
       alias: { '@shared': sharedDir },
     },
-    plugins: [react(), toolboxHtmlPlugin({ csp }), ...extraPlugins],
+    plugins: [react(), toolboxHtmlPlugin({ csp })],
     server: {
       fs: { allow: [repoRoot] },
     },
@@ -155,38 +114,20 @@ function baseConfig({ root, outDir, emptyOutDir, csp, extraPlugins = [] }) {
   };
 }
 
-/** Vite config for one tool in apps/<id>. */
-export async function createToolConfig(toolId, { outDir } = {}) {
-  const registry = loadRegistry();
-  const tool = registry.tools.find((t) => t.id === toolId);
-  if (!tool) throw new Error(`Unknown tool "${toolId}". Is it listed in tools.config.json?`);
-  const root = path.join(appsDir, toolId);
+/** Vite config for PDF Toolbox, built straight into dist/ (the site root). */
+export async function createAppConfig({ outDir } = {}) {
   let config = baseConfig({
-    root,
-    outDir: outDir ?? path.join(repoRoot, 'dist', toolId),
+    root: appDir,
+    outDir: outDir ?? distDir,
     emptyOutDir: true,
-    csp: buildCsp(tool.csp),
+    csp: buildCsp(),
   });
-  // Optional per-tool extension hook: apps/<id>/tool.vite.mjs exporting a config object or
-  // a function returning one. Keeps tool-specific build needs inside the tool's folder.
-  const extensionFile = path.join(root, 'tool.vite.mjs');
+  // App-specific build needs (pdf.js runtime data) live next to the app in tool.vite.mjs.
+  const extensionFile = path.join(appDir, 'tool.vite.mjs');
   if (fs.existsSync(extensionFile)) {
     const mod = await import(pathToFileURL(extensionFile).href);
-    const extension =
-      typeof mod.default === 'function' ? await mod.default({ tool, root }) : mod.default;
+    const extension = typeof mod.default === 'function' ? await mod.default() : mod.default;
     config = mergeConfig(config, extension ?? {});
   }
   return config;
-}
-
-/** Vite config for the top-level portal, written to dist/ root. */
-export function createPortalConfig({ outDir } = {}) {
-  const registry = loadRegistry();
-  return baseConfig({
-    root: portalDir,
-    outDir: outDir ?? path.join(repoRoot, 'dist'),
-    emptyOutDir: false,
-    csp: buildCsp(),
-    extraPlugins: [portalCardsPlugin(registry)],
-  });
 }

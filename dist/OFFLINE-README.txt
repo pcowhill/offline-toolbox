@@ -1,9 +1,9 @@
-OFFLINE TOOLBOX — BUILT SITE
-============================
+PDF TOOLBOX — BUILT SITE
+========================
 
 This folder is a complete, self-contained static website. It needs no Internet
-connection, no Node.js/npm and no backend. Every tool runs in the browser and
-processes your data locally.
+connection, no Node.js/npm and no backend. PDF Toolbox runs in the browser and
+processes your files locally — they are never uploaded.
 
 Serve it with any static web server, then open the printed address:
 
@@ -14,16 +14,16 @@ Serve it with any static web server, then open the printed address:
   → http://localhost:8080/
 
 The site works at any URL path, so it can also be dropped into an existing web
-server (nginx, Apache, IIS …) as a sub-directory, e.g. https://intranet/tools/.
+server (nginx, Apache, IIS …) as a sub-directory, e.g. https://intranet/pdf/.
 
 Why a web server and not just double-clicking index.html?
-Browsers apply stricter rules to file:// pages: module scripts, web workers
-(used for PDF rendering) and IndexedDB storage do not work reliably there.
+Browsers apply stricter rules to file:// pages: module scripts and web workers
+(used for PDF rendering) do not work reliably there.
 
 Contents
-  index.html        Launcher listing every tool
-  <tool>/           One folder per tool (see tools.json)
-  tools.json        Machine-readable list of tools
+  index.html        PDF Toolbox
+  assets/, pdfjs/   Application code and pdf.js runtime data (fonts, character maps …)
+  pdf-toolbox/      Redirect for old links to ./pdf-toolbox/
   serve.mjs         Optional tiny Node.js static server
 
 Source code, documentation and updates: see the repository README.

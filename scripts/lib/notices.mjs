@@ -2,7 +2,7 @@
 // carries the notices that MIT/ISC/Apache-2.0 licences require.
 import fs from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './registry.mjs';
+import { repoRoot } from './paths.mjs';
 
 function packageDir(name, from) {
   let dir = from;
@@ -45,9 +45,9 @@ export function collectNotices() {
   );
   const header =
     'THIRD-PARTY SOFTWARE NOTICES\n============================\n\n' +
-    'The Offline Toolbox site bundles the following open-source packages.\n' +
+    'PDF Toolbox bundles the following open-source packages.\n' +
     'pdf.js additionally ships font, character-map, colour-profile and WebAssembly data files\n' +
-    'whose licences are included next to them in pdf-toolbox/pdfjs/.\n';
+    'whose licences are included next to them in pdfjs/.\n';
   const body = entries
     .map(
       (e) =>
